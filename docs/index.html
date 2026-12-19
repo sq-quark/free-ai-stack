@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Free AI Stack · 免费 AI 资源整合站</title>
+<meta name="description" content="本地自托管、官方免费额度、网关方案三类免费 AI 路径的整合清单，附带浏览器内 BYOK 试用台。" />
+<style>
+:root{
+  --bg:#07080a; --panel:#0d0f13; --panel2:#13161c; --panel3:#191d25;
+  --line:#232833; --line2:#1a1e26;
+  --text:#e8eaf0; --muted:#8b93a2; --muted2:#5e6674;
+  --mint:#7df9c0; --mint-dim:#3f8f6d;
+  --amber:#ffcf5c; --red:#ff6b6b; --violet:#b5a6ff;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1100px 560px at 8% -12%, rgba(125,249,192,.07), transparent 60%),
+    radial-gradient(900px 480px at 100% 0%, rgba(181,166,255,.06), transparent 55%),
+    var(--bg);
+  color:var(--text); font-family:var(--sans); font-size:14px; line-height:1.6;
+  -webkit-font-smoothing:antialiased; min-height:100vh;
+}
+a{color:inherit;text-decoration:none}
+code{font-family:var(--mono);font-size:.92em;color:var(--mint)}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:26px;padding:0 26px;height:60px;
+  background:rgba(7,8,10,.85);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:13px;letter-spacing:.14em;font-weight:600}
+.logo i{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(125,249,192,.12),0 0 14px rgba(125,249,192,.7)}
+.logo small{font-family:var(--sans);font-size:11.5px;letter-spacing:0;color:var(--muted2);padding-left:9px;border-left:1px solid var(--line);font-weight:400}
+nav{display:flex;gap:4px;margin-left:auto}
+nav a{padding:7px 14px;border-radius:999px;font-size:13px;color:var(--muted);border:1px solid transparent;transition:.18s}
+nav a:hover{color:var(--text);background:var(--panel2)}
+nav a.on{background:var(--mint);color:#05110b;font-weight:600}
+.gh{font-family:var(--mono);font-size:11.5px;color:var(--muted2);border:1px solid var(--line);border-radius:7px;padding:5px 10px}
+.gh:hover{color:var(--mint);border-color:var(--mint-dim)}
+
+main{max-width:1360px;margin:0 auto;padding:22px 26px 56px}
+.view[hidden]{display:none}
+
+/* notice */
+.notice{display:flex;gap:10px;align-items:flex-start;background:linear-gradient(90deg,rgba(125,249,192,.07),transparent);
+  border:1px solid rgba(125,249,192,.18);border-radius:10px;padding:11px 14px;font-size:12.5px;color:#b9d8c8;margin-bottom:18px}
+.notice b{color:var(--mint);font-weight:600}
+
+/* controls */
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.chip{border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:7px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit;transition:.15s}
+.chip:hover{color:var(--text);border-color:#39414f}
+.chip.on{background:var(--mint);color:#05110b;border-color:var(--mint);font-weight:600}
+.spacer{flex:1}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 11px;font-size:12.5px;font-family:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--mint-dim)}
+input::placeholder,textarea::placeholder{color:var(--muted2)}
+#q{width:250px}
+.count{font-family:var(--mono);font-size:11px;color:var(--muted2)}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px 15px;transition:.18s;display:flex;flex-direction:column;gap:8px}
+.card:hover{border-color:#3a4352;transform:translateY(-1px)}
+.card-top{display:flex;align-items:baseline;gap:8px}
+.card-name{display:flex;flex-direction:column;gap:1px;min-width:0}
+.card-name .owner{font-family:var(--mono);font-size:10.5px;color:var(--muted2)}
+.card-name .repo{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.card-name:hover .repo{color:var(--mint)}
+.card-star{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.card-desc{font-size:12.5px;color:var(--muted);flex:1}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-family:var(--mono);font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid var(--line);color:var(--muted);background:var(--panel3);white-space:nowrap}
+.tag.local{color:var(--mint);border-color:rgba(125,249,192,.28)}
+.tag.quota{color:var(--amber);border-color:rgba(255,207,92,.26)}
+.tag.gateway{color:var(--red);border-color:rgba(255,107,107,.26)}
+.tag.safe{color:var(--violet);border-color:rgba(181,166,255,.24)}
+
+/* play */
+.play{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted2);margin:14px 0 6px}
+.lab:first-child{margin-top:0}
+.panel input,.panel select{width:100%}
+.hintline{font-size:11px;color:var(--muted2);margin-top:6px;line-height:1.55}
+.btn{width:100%;margin-top:14px;background:var(--mint);color:#05110b;border:0;border-radius:8px;padding:9px;font-size:13px;font-weight:650;cursor:pointer;font-family:inherit}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:400;margin-top:8px}
+.btn.ghost:hover{color:var(--text);border-color:#3a4352}
+
+.chat{display:flex;flex-direction:column;min-height:520px;max-height:calc(100vh - 200px)}
+.chat-head{display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line2);font-family:var(--mono);font-size:11px;color:var(--muted2)}
+.chat-head b{color:var(--mint);font-weight:600;font-size:12px}
+.msgs{flex:1;overflow:auto;padding:14px 2px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:86%;padding:10px 13px;border-radius:10px;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:rgba(125,249,192,.1);border:1px solid rgba(125,249,192,.2);color:#d6f5e6}
+.msg.bot{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
+.msg.err{align-self:stretch;max-width:100%;background:rgba(255,107,107,.08);border:1px solid rgba(255,107,107,.28);color:#ffc9c9;font-family:var(--mono);font-size:11.5px}
+.composer{display:flex;gap:8px;padding-top:12px;border-top:1px solid var(--line2)}
+.composer textarea{flex:1;resize:none;height:52px;line-height:1.5}
+.composer button{width:auto;padding:0 18px;margin:0}
+.empty{color:var(--muted2);font-size:12px;text-align:center;padding:60px 20px;line-height:1.9}
+
+/* risk table */
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+th{text-align:left;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted2);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line2);vertical-align:top;color:var(--muted)}
+td:first-child{color:var(--text);font-weight:600;white-space:nowrap}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+.dot.g{background:var(--mint)} .dot.y{background:var(--amber)} .dot.r{background:var(--red)}
+
+footer{max-width:1360px;margin:0 auto;padding:0 26px 30px;font-size:11px;color:var(--muted2);line-height:1.8}
+@media(max-width:900px){
+  .play{grid-template-columns:1fr}
+  .chat{max-height:none}
+  #q{width:100%}
+  main{padding:18px 14px 40px}
+  .top{height:auto;padding:10px 14px;flex-wrap:wrap;gap:8px}
+  .logo small,.gh{display:none}
+  nav{margin-left:0;width:100%}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><i></i>FREE<span>AI</span>STACK<small>免费 AI 真实可用清单</small></div>
+  <nav>
+    <a href="#/catalog" data-v="catalog">资源目录</a>
+    <a href="#/play" data-v="play">试用台</a>
+    <a href="#/risk" data-v="risk">合规边界</a>
+  </nav>
+  <a class="gh" href="https://github.com/sq-quark/free-ai-stack" target="_blank" rel="noreferrer">GitHub ↗</a>
+</header>
+
+<main>
+  <!-- ============ 视图：目录 ============ -->
+  <section class="view" data-v="catalog">
+    <div class="notice">
+      <div><b>本站不托管任何模型，也不代理任何请求。</b>目录只做一件事：把「免费」按真实成本拆成三类，标出每类的边界。试用台里的 API Key 只存在你浏览器的 localStorage，不会离开本机。</div>
+    </div>
+    <div class="bar">
+      <button class="chip on" data-f="all">全部</button>
+      <button class="chip" data-f="local">本地自托管</button>
+      <button class="chip" data-f="quota">官方免费额度</button>
+      <button class="chip" data-f="gateway">网关 / 逆向</button>
+      <button class="chip" data-f="list">清单 / 导航</button>
+      <span class="spacer"></span>
+      <input id="q" type="search" placeholder="搜索项目 / 关键词" />
+      <select id="sort">
+        <option value="stars">按 star</option>
+        <option value="name">按名称</option>
+      </select>
+    </div>
+    <div class="count" id="count"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <!-- ============ 视图：试用台 ============ -->
+  <section class="view" data-v="play" hidden>
+    <div class="play">
+      <div class="panel">
+        <div class="lab">供应商</div>
+        <select id="provider"></select>
+        <div class="hintline" id="provider-hint"></div>
+
+        <div class="lab">Base URL</div>
+        <input id="baseurl" spellcheck="false" />
+
+        <div class="lab">模型</div>
+        <input id="model" spellcheck="false" list="models" />
+        <datalist id="models"></datalist>
+
+        <div class="lab">API Key</div>
+        <input id="apikey" type="password" placeholder="只保存在本地浏览器" spellcheck="false" />
+
+        <button class="btn" id="save">保存配置</button>
+        <button class="btn ghost" id="clear">清空 Key</button>
+
+        <div class="hintline" style="margin-top:14px">
+          Key 存在 <code>localStorage</code>，页面只会把它发给上面填的那个供应商。<br />
+          浏览器直连受 CORS 限制，被拦时页面会显示具体错误。
+        </div>
+      </div>
+
+      <div class="panel chat">
+        <div class="chat-head">会话 <b id="chat-model">—</b> <span id="chat-provider"></span></div>
+        <div class="msgs" id="msgs">
+          <div class="empty">先在上面填好 Key，然后直接提问。<br />没有 Key？去目录里找「官方免费额度」那类，Gemini / Groq / OpenRouter 都提供免费配额。</div>
+        </div>
+        <div class="composer">
+          <textarea id="input" placeholder="问点什么…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <button class="btn" id="send">发送</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 视图：合规 ============ -->
+  <section class="view" data-v="risk" hidden>
+    <div class="panel">
+      <div class="lab" style="margin-top:0">三类「免费」的真实边界</div>
+      <table>
+        <thead><tr><th>路线</th><th>成本</th><th>能做</th><th>不能做</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="dot g"></span>本地自托管</td>
+            <td>电费 + 一台能跑模型的机器；真无限次</td>
+            <td>涉密文档、公司代码、批量处理、离线环境</td>
+            <td>追平顶级闭源模型；手机端跑大参数模型</td>
+          </tr>
+          <tr>
+            <td><span class="dot y"></span>官方免费额度</td>
+            <td>0 元，但有速率 / 次数上限，随时可能调整</td>
+            <td>个人试用、原型验证、低频调用</td>
+            <td>生产流量、SLA 保障、大批量并发</td>
+          </tr>
+          <tr>
+            <td><span class="dot r"></span>网关 / 逆向</td>
+            <td>0 元起，代价是稳定性与合规风险</td>
+            <td>个人学习、临时应急</td>
+            <td>商用、处理客户数据、上传密钥、长期依赖</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <div class="lab" style="margin-top:0">上手前的五条硬规则</div>
+      <ol style="margin:0;padding-left:20px;color:var(--muted);font-size:12.5px;line-height:2">
+        <li>任何「永久免费 Key」都别花钱买，官方免费额度自己申请就有。</li>
+        <li>粘贴 Key 之前先确认它的权限范围；用完就删。</li>
+        <li>逆向类网关会把你的 prompt 明文过一遍别人的服务器，敏感数据不要过。</li>
+        <li>公司代码走本地模型（ollama / llama.cpp），别为了省钱把仓库贴给第三方。</li>
+        <li>免费额度会变，把供应商抽象成 baseURL + model 两个参数，换家只改两行。</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer>
+  数据抓取于 2026-12-18（GitHub REST search）。star 数是热度代理指标，不代表维护质量。<br />
+  Free AI Stack · 纯静态页面，无后端、无埋点、无账号体系。
+</footer>
+
+<script>
+/* ---------------- 数据 ---------------- */
+const ITEMS = [
+  // 本地自托管
+  {n:"ollama/ollama", s:190655, k:"local", lang:"Go", d:"一条命令在本地跑 DeepSeek/Qwen/GLM 等开源模型，事实标准。", t:["无限次","离线"]},
+  {n:"open-webui/open-webui", s:161457, k:"local", lang:"Svelte", d:"给本地模型套一个 ChatGPT 式界面，支持多用户和知识库。", t:["界面","自托管"]},
+  {n:"ggml-org/llama.cpp", s:139768, k:"local", lang:"C++", d:"C/C++ 推理实现，没独显、老机器也能跑量化模型。", t:["低配可跑","端侧"]},
+  {n:"Comfy-Org/ComfyUI", s:151938, k:"local", lang:"Python", d:"节点式本地出图 / 出视频，免费且可控性最强。", t:["出图","节点式"]},
+  {n:"AUTOMATIC1111/stable-diffusion-webui", s:165426, k:"local", lang:"Python", d:"Stable Diffusion 网页界面，本地出图的老牌方案。", t:["出图"]},
+  {n:"upscayl/upscayl", s:54534, k:"local", lang:"TypeScript", d:"免费开源 AI 图片放大，跨平台桌面应用。", t:["图片放大","离线"]},
+  {n:"Zackriya-Solutions/meetily", s:33567, k:"local", lang:"Rust", d:"本地录音转写 + 会议纪要，Whisper 全程不出本机。", t:["会议","隐私"]},
+  {n:"khoj-ai/khoj", s:38487, k:"local", lang:"Python", d:"自托管第二大脑，可接本地或在线模型，回答基于你自己的文档。", t:["RAG","自托管"]},
+  {n:"buxuku/SmartSub", s:6366, k:"local", lang:"TypeScript", d:"视频转字幕、翻译、配音一条龙，Whisper 本地跑。", t:["字幕","配音"]},
+  {n:"Arthur-Ficial/apfel", s:6670, k:"local", lang:"Swift", d:"把 Mac 自带 Apple Intelligence 变成 OpenAI 兼容接口，零 Key（仅 macOS）。", t:["仅 macOS","零 Key"]},
+
+  // 官方免费额度
+  {n:"mnfst/awesome-free-llm-apis", s:15471, k:"quota", lang:"JavaScript", d:"「永久免费」LLM API 清单，逐家标注限额和申请方式。", t:["清单","额度"]},
+  {n:"open-free-llm-api/awesome-freellm-apis", s:6860, k:"quota", lang:"Markdown", d:"40+ 供应商、134+ 免费 key，一键配到 Claude Code / Cursor。", t:["清单","多供应商"]},
+  {n:"chatanywhere/GPT_API_free", s:47881, k:"quota", lang:"—", d:"国内可直连的免费中转，每日刷新额度，适合先跑通流程。", t:["国内直连","每日额度"]},
+  {n:"unclecode/crawl4ai", s:89160, k:"quota", lang:"Python", d:"抓网页喂给 AI 的开源爬虫，云端每月 1000 credits 免费 key。", t:["抓取","免费额度"]},
+  {n:"vercel/ai", s:28638, k:"quota", lang:"TypeScript", d:"AI SDK，统一 20+ 模型供应商的调用方式，免费开源库。", t:["开发库","统一接口"]},
+
+  // 清单 / 导航
+  {n:"LiLittleCat/awesome-free-chatgpt", s:21424, k:"list", lang:"Python", d:"免费 ChatGPT 镜像站列表，持续更新。", t:["镜像","清单"]},
+  {n:"xx025/carrot", s:17262, k:"list", lang:"—", d:"中文 AI 工具导航，标注了哪些真免费。", t:["中文","导航"]},
+  {n:"f/prompts.chat", s:180333, k:"list", lang:"MDX", d:"社区提示词库，可自托管给团队内部用。", t:["提示词","自托管"]},
+  {n:"Shubhamsaboo/awesome-llm-apps", s:148511, k:"list", lang:"Python", d:"100+ 免费开源的 LLM 应用与 Agent 模板。", t:["模板","应用"]},
+  {n:"reorx/awesome-chatgpt-api", s:6465, k:"list", lang:"Python", d:"支持自填 Key 的应用清单——比买共享 Key 安全得多。", t:["BYOK","清单"]},
+
+  // 网关 / 逆向
+  {n:"Ebony-Vinyl/dsh-our-free-model", s:99694, k:"gateway", lang:"JavaScript", d:"本地 AI 网关，接 DeepSeek/Kimi/GLM 免费渠道与多账号池，OpenAI 兼容。", t:["网关","账号池"]},
+  {n:"xtekky/gpt4free", s:67227, k:"gateway", lang:"Python", d:"逆向各家网页端接口聚合出免费 API，老牌项目。", t:["逆向","聚合"]},
+  {n:"router-for-me/CLIProxyAPI", s:60935, k:"gateway", lang:"Go", d:"把 Codex/Claude Code 等 CLI 包装成标准 API 服务。", t:["CLI 转 API"]},
+  {n:"decolua/9router", s:33544, k:"gateway", lang:"JavaScript", d:"40+ 提供商自动切换，主打「无限免费」编码。", t:["多供应商","自动切换"]},
+  {n:"xiangsx/gpt4free-ts", s:7630, k:"gateway", lang:"TypeScript", d:"gpt4free 的 TypeScript 版本。", t:["逆向","TS"]}
+];
+
+const KIND = {
+  local:  {label:"本地自托管", cls:"local"},
+  quota:  {label:"官方免费额度", cls:"quota"},
+  gateway:{label:"网关 / 逆向", cls:"gateway"},
+  list:   {label:"清单 / 导航", cls:"safe"}
+};
+
+const PROVIDERS = [
+  {id:"gemini", name:"Google Gemini（免费额度）", base:"https://generativelanguage.googleapis.com/v1beta/openai/", models:["gemini-2.5-flash","gemini-2.5-pro"], hint:"AI Studio 可申请免费 key，浏览器直连一般可用。", cors:"ok"},
+  {id:"groq", name:"Groq（免费额度，速度极快）", base:"https://api.groq.com/openai/v1", models:["llama-3.3-70b-versatile","llama-3.1-8b-instant"], hint:"免费额度足够个人用，浏览器直连可能被 CORS 拦截。", cors:"maybe"},
+  {id:"openrouter", name:"OpenRouter（含 :free 模型）", base:"https://openrouter.ai/api/v1", models:["meta-llama/llama-3.3-70b-instruct:free","google/gemma-3-27b-it:free"], hint:"模型名带 :free 后缀才是免费档。", cors:"maybe"},
+  {id:"deepseek", name:"DeepSeek（官方 API）", base:"https://api.deepseek.com/v1", models:["deepseek-chat","deepseek-reasoner"], hint:"需充值；仅作对比基线。", cors:"maybe"},
+  {id:"ollama", name:"本地 Ollama", base:"http://localhost:11434/v1", models:["llama3.2","qwen2.5:7b"], hint:"需以 OLLAMA_ORIGINS=* 启动，否则浏览器请求会被拒。", cors:"local"},
+  {id:"custom", name:"自定义（OpenAI 兼容）", base:"https://", models:[], hint:"任何 OpenAI 兼容端点都行，包括你自建的网关。", cors:"maybe"}
+];
+
+/* ---------------- 状态 ---------------- */
+const store = {
+  get(){ try { return JSON.parse(localStorage.getItem("fas.cfg") || "{}"); } catch { return {}; } },
+  set(v){ try { localStorage.setItem("fas.cfg", JSON.stringify(v)); } catch {} }
+};
+let cfg = Object.assign({ provider:"gemini", base:"", model:"", key:"" }, store.get());
+let filter = "all", q = "", sort = "stars";
+
+/* ---------------- 工具 ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n >= 1000 ? (n/1000).toFixed(1) + "k" : String(n);
+const repoUrl = n => "https://github.com/" + n;
+
+/* ---------------- 目录 ---------------- */
+function renderCatalog(){
+  const list = ITEMS
+    .filter(it => filter === "all" || it.k === filter)
+    .filter(it => !q || (it.n + it.d + it.t.join(" ")).toLowerCase().includes(q))
+    .sort((a,b) => sort === "stars" ? b.s - a.s : a.n.localeCompare(b.n));
+
+  $("#count").textContent = list.length + " / " + ITEMS.length + " 个项目";
+  $("#grid").innerHTML = list.map(it => `
+    <article class="card">
+      <div class="card-top">
+        <a class="card-name" href="${repoUrl(it.n)}" target="_blank" rel="noreferrer" title="${esc(it.n)}"><span class="owner">${esc(it.n.split("/")[0])}/</span><span class="repo">${esc(it.n.split("/").slice(1).join("/"))}</span></a>
+        <span class="card-star">★ ${fmt(it.s)}</span>
+      </div>
+      <div class="card-desc">${esc(it.d)}</div>
+      <div class="tags">
+        <span class="tag ${KIND[it.k].cls}">${KIND[it.k].label}</span>
+        ${it.lang !== "—" ? `<span class="tag">${esc(it.lang)}</span>` : ""}
+        ${it.t.map(t => `<span class="tag">${esc(t)}</span>`).join("")}
+      </div>
+    </article>`).join("");
+}
+
+/* ---------------- 试用台 ---------------- */
+function currentProvider(){ return PROVIDERS.find(p => p.id === cfg.provider) || PROVIDERS[0]; }
+
+function syncProviderUI(){
+  const p = currentProvider();
+  $("#provider").value = p.id;
+  $("#baseurl").value = cfg.base || p.base;
+  $("#model").value = cfg.model || p.models[0] || "";
+  $("#apikey").value = cfg.key || "";
+  $("#models").innerHTML = p.models.map(m => `<option value="${m}">`).join("");
+  $("#provider-hint").textContent = p.hint;
+  $("#chat-model").textContent = $("#model").value || "—";
+  $("#chat-provider").textContent = p.name;
+}
+
+function saveCfg(){
+  cfg = {
+    provider: $("#provider").value,
+    base: $("#baseurl").value.trim(),
+    model: $("#model").value.trim(),
+    key: $("#apikey").value.trim()
+  };
+  store.set(cfg);
+  syncProviderUI();
+}
+
+function addMsg(role, text){
+  const msgs = $("#msgs");
+  const empty = msgs.querySelector(".empty");
+  if (empty) empty.remove();
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  div.textContent = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+async function send(){
+  const input = $("#input");
+  const text = input.value.trim();
+  if (!text) return;
+  if (!cfg.key && cfg.provider !== "ollama") {
+    addMsg("err", "还没有 API Key。到左侧填好并点「保存配置」。");
+    return;
+  }
+  input.value = "";
+  addMsg("user", text);
+  const bot = addMsg("bot", "…");
+  $("#send").disabled = true;
+
+  const base = (cfg.base || currentProvider().base).replace(/\/$/, "");
+  const body = JSON.stringify({
+    model: cfg.model || currentProvider().models[0],
+    messages: [{ role: "user", content: text }],
+    stream: true
+  });
+
+  try {
+    const res = await fetch(base + "/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + cfg.key },
+      body
+    });
+
+    if (!res.ok) {
+      const raw = await res.text();
+      bot.className = "msg err";
+      bot.textContent = "HTTP " + res.status + "\n" + raw.slice(0, 600);
+      return;
+    }
+
+    bot.textContent = "";
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", out = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop();
+      for (const line of lines) {
+        const s = line.trim();
+        if (!s.startsWith("data:")) continue;
+        const payload = s.slice(5).trim();
+        if (payload === "[DONE]") continue;
+        try {
+          const obj = JSON.parse(payload);
+          const choice = obj.choices && obj.choices[0];
+          const delta = choice && choice.delta && choice.delta.content;
+          if (delta) { out += delta; bot.textContent = out; $("#msgs").scrollTop = $("#msgs").scrollHeight; }
+        } catch (e) {}
+      }
+    }
+    if (!out) bot.textContent = "（供应商返回了空响应，检查模型名或额度）";
+  } catch (e) {
+    bot.className = "msg err";
+    bot.textContent =
+      "请求失败：" + e.message + "\n\n" +
+      "常见原因：\n" +
+      "1. 浏览器 CORS 拦截 —— 换 Gemini，或自建一个允许跨域的代理\n" +
+      "2. Base URL 少了 /v1 或多了斜杠\n" +
+      "3. Key 无效 / 额度用完\n" +
+      "4. Ollama 未设置 OLLAMA_ORIGINS=*";
+  } finally {
+    $("#send").disabled = false;
+    $("#input").focus();
+  }
+}
+
+/* ---------------- 路由 ---------------- */
+function route(){
+  const v = (location.hash.replace(/^#\/?/, "") || "catalog");
+  const view = ["catalog","play","risk"].indexOf(v) >= 0 ? v : "catalog";
+  document.querySelectorAll(".view").forEach(el => el.hidden = el.dataset.v !== view);
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v === view));
+}
+
+/* ---------------- 事件 ---------------- */
+document.addEventListener("click", e => {
+  const chip = e.target.closest(".chip");
+  if (chip) {
+    document.querySelectorAll(".chip").forEach(c => c.classList.remove("on"));
+    chip.classList.add("on");
+    filter = chip.dataset.f;
+    renderCatalog();
+  }
+});
+
+$("#q").addEventListener("input", e => { q = e.target.value.toLowerCase(); renderCatalog(); });
+$("#sort").addEventListener("change", e => { sort = e.target.value; renderCatalog(); });
+
+$("#provider").addEventListener("change", () => {
+  cfg.provider = $("#provider").value;
+  cfg.base = ""; cfg.model = "";
+  syncProviderUI();
+});
+$("#baseurl").addEventListener("input", () => { cfg.base = $("#baseurl").value.trim(); });
+$("#model").addEventListener("input", () => {
+  cfg.model = $("#model").value.trim();
+  $("#chat-model").textContent = cfg.model || "—";
+});
+$("#save").addEventListener("click", saveCfg);
+$("#clear").addEventListener("click", () => {
+  cfg.key = "";
+  store.set(cfg);
+  $("#apikey").value = "";
+  addMsg("err", "已清空本地保存的 Key。");
+});
+$("#send").addEventListener("click", send);
+$("#input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+
+/* ---------------- 启动 ---------------- */
+$("#provider").innerHTML = PROVIDERS.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+syncProviderUI();
+renderCatalog();
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
