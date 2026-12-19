@@ -187,6 +187,9 @@ footer{max-width:1360px;margin:0 auto;padding:0 26px 30px;font-size:11px;color:v
           <a class="minibtn" id="getkey" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">获取我的 Key ↗</a>
           <button class="minibtn" id="pastekey">从剪贴板填入</button>
         </div>
+        <div class="keyrow">
+          <button class="minibtn" id="fetchmodels">从供应商拉取可用模型</button>
+        </div>
         <div class="hintline" id="key-hint"></div>
 
         <button class="btn" id="save">保存配置</button>
@@ -461,6 +464,35 @@ function addMsg(role, text){
   return div;
 }
 
+/* 问供应商要一份真实可用的模型名，替掉写死的清单 */
+async function fetchModels(){
+  const p = currentProvider();
+  const base = (cfg.base || p.base).replace(/\/$/, "");
+  const res = await fetch(base + "/models", { headers: { authorization: "Bearer " + cfg.key } });
+  if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()).slice(0, 120));
+  const j = await res.json();
+  const arr = j.data || j.models || [];
+  const ids = arr.map(m => (typeof m === "string" ? m : (m.id || m.name || ""))).filter(Boolean);
+  return ids.filter(id => !/embed|whisper|tts|moderation|guard/i.test(id));
+}
+
+async function refreshModels(silent){
+  setKeyHint(silent ? "模型名不可用，正在向供应商拉取真实列表…" : "正在拉取模型列表…", "");
+  let ids = [];
+  try { ids = await fetchModels(); }
+  catch (e) {
+    setKeyHint("拉取模型列表失败（" + e.message + "）。可能这家不支持 /models，或 Key 没通过。", "warn");
+    return [];
+  }
+  if (!ids.length) { setKeyHint("这家没返回可用模型，手动填一个模型名。", "warn"); return []; }
+  $("#models").innerHTML = ids.map(m => `<option value="${m}">`).join("");
+  const cur = ($("#model").value || "").trim();
+  if (!ids.includes(cur)) { $("#model").value = ids[0]; cfg.model = ids[0]; store.set(cfg); }
+  $("#chat-model").textContent = $("#model").value;
+  setKeyHint("可用模型 " + ids.length + " 个，当前用 " + $("#model").value + "。", "ok");
+  return ids;
+}
+
 /* 把各家五花八门的报错翻成一句人话 */
 function explainError(status, raw){
   const t = (raw || "").toLowerCase();
@@ -480,7 +512,7 @@ function explainError(status, raw){
     return "账户余额不足（这家不是免费档）。换 Gemini 免费额度，或去充值。" + body;
   }
   if (status === 404) {
-    return "模型名不存在。在模型框里换成下拉里列出的名字。" + body;
+    return "模型名不存在。点「从供应商拉取可用模型」自动换成真的能用的模型名。" + body;
   }
   return "请求失败（HTTP " + status + "）。" + body;
 }
@@ -498,14 +530,15 @@ async function send(){
   const bot = addMsg("bot", "…");
   $("#send").disabled = true;
 
-  const base = (cfg.base || currentProvider().base).replace(/\/$/, "");
-  const body = JSON.stringify({
-    model: cfg.model || currentProvider().models[0],
-    messages: [{ role: "user", content: text }],
-    stream: true
-  });
-
   try {
+   for (let attempt = 0; attempt < 2; attempt++) {
+    const base = (cfg.base || currentProvider().base).replace(/\/$/, "");
+    const body = JSON.stringify({
+      model: cfg.model || currentProvider().models[0],
+      messages: [{ role: "user", content: text }],
+      stream: true
+    });
+
     const res = await fetch(base + "/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + cfg.key },
@@ -514,6 +547,10 @@ async function send(){
 
     if (!res.ok) {
       const raw = await res.text();
+      if (res.status === 404 && attempt === 0 && /model/i.test(raw)) {
+        const ids = await refreshModels(true);
+        if (ids.length) { bot.textContent = "…"; continue; }
+      }
       bot.className = "msg err";
       bot.textContent = explainError(res.status, raw);
       return;
@@ -544,6 +581,8 @@ async function send(){
       }
     }
     if (!out) bot.textContent = "（供应商返回了空响应，检查模型名或额度）";
+    return;
+   }
   } catch (e) {
     bot.className = "msg err";
     bot.textContent =
@@ -594,6 +633,7 @@ $("#model").addEventListener("input", () => {
 $("#save").addEventListener("click", saveCfg);
 $("#getkey").addEventListener("click", openKeyPage);
 $("#pastekey").addEventListener("click", fillKeyFromClipboard);
+$("#fetchmodels").addEventListener("click", () => refreshModels(false));
 $("#apikey").addEventListener("input", () => { cfg.key = $("#apikey").value.trim(); });
 $("#apikey").addEventListener("blur", () => {
   const k = $("#apikey").value.trim();
