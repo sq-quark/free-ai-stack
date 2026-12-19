@@ -11,7 +11,7 @@
 | 页面 | 作用 |
 | --- | --- |
 | 资源目录 | 25 个项目，按「本地自托管 / 官方免费额度 / 网关逆向 / 清单导航」四类标注，可搜索、按 star 排序 |
-| 试用台 | 填自己的 Key，浏览器内直连 OpenAI 兼容接口，流式输出；支持 Gemini、Groq、OpenRouter、DeepSeek、本地 Ollama、自定义 |
+| 试用台 | 一个按钮跳到官方申请页，再一个按钮从剪贴板把 Key 填进来；浏览器内直连 OpenAI 兼容接口，流式输出。支持 Gemini、Groq、OpenRouter、DeepSeek、本地 Ollama、自定义 |
 | 合规边界 | 三类路线的「能做 / 不能做」对照表，加五条硬规则 |
 
 ## 为什么分三类
@@ -44,7 +44,21 @@ python3 -m http.server 8000 --directory docs
 # 打开 http://localhost:8000
 ```
 
-也可以直接双击 `docs/index.html`：`localStorage` 在 `file://` 下同样可用，功能不受影响。
+也可以直接双击 `docs/index.html`，但 `localStorage` 在 `file://` 下同样可用，功能不受影响。
+
+## 拿到 Key 只要两次点击
+
+试用台左侧 API Key 下面有两个按钮：
+
+1. **获取我的 Key ↗** —— 按当前选中的供应商，直接打开对应的官方申请页（Gemini → AI Studio、Groq → Console Keys、OpenRouter → Keys、DeepSeek → 控制台）。不需要自己找入口。
+2. **从剪贴板填入** —— 在申请页点完复制后回到本页点它，页面读一次剪贴板，校验是不是像 Key，然后填入并保存（只显示 `AIza••••7890` 这样的掩码）。
+
+补充说明：
+
+- 读剪贴板需要浏览器授权，Chrome 首次会弹一次「允许读取剪贴板」，允许即可；拒绝或浏览器不支持时，页面会提示你直接按 `Ctrl+V` 粘贴。
+- 前缀不匹配不会拦截，只会提醒——比如在 Gemini 下贴了 `gsk_` 开头的 Groq Key，会提示「确认供应商有没有选错」。
+- 本页**无法替你申请或生成 Key**：那需要登录你的账号，静态页面没有这个权限，也不该有。
+- Ollama 不需要 Key，两个按钮会自动禁用。
 
 ## 试用台的兼容性
 
@@ -82,6 +96,5 @@ free-ai-stack/
 - 目录里的项目均为第三方开源项目，本项目只做索引，不为其安全性背书。
 
 ## License
-https://sq-quark.com
 
 MIT
