@@ -336,6 +336,7 @@ const store = {
 let cfg = Object.assign({ provider:"gemini", base:"", model:"", key:"" }, store.get());
 let filter = "all", q = "", sort = "stars";
 let keyPageOpened = false;
+let modelPool = [];
 
 /* ---------------- 工具 ---------------- */
 const $ = s => document.querySelector(s);
@@ -473,7 +474,7 @@ async function fetchModels(){
   const j = await res.json();
   const arr = j.data || j.models || [];
   const ids = arr.map(m => (typeof m === "string" ? m : (m.id || m.name || ""))).filter(Boolean);
-  return ids.filter(id => !/embed|whisper|tts|moderation|guard/i.test(id));
+  return ids.filter(id => !/embed|whisper|tts|moderation|guard|rerank/i.test(id));
 }
 
 async function refreshModels(silent){
@@ -485,12 +486,16 @@ async function refreshModels(silent){
     return [];
   }
   if (!ids.length) { setKeyHint("这家没返回可用模型，手动填一个模型名。", "warn"); return []; }
-  $("#models").innerHTML = ids.map(m => `<option value="${m}">`).join("");
+  const CHAT = /llama|qwen|gemma|mixtral|mistral|deepseek|gpt-oss|kimi|glm|compound/i;
+  const NOCHAT = /orpheus|playai|whisper|tts|guard|rerank|embed/i;
+  const chat = ids.filter(id => CHAT.test(id) && !NOCHAT.test(id));
+  modelPool = chat.length ? chat.concat(ids.filter(id => !chat.includes(id))) : ids.slice();
+  $("#models").innerHTML = modelPool.map(m => `<option value="${m}">`).join("");
   const cur = ($("#model").value || "").trim();
-  if (!ids.includes(cur)) { $("#model").value = ids[0]; cfg.model = ids[0]; store.set(cfg); }
+  if (!ids.includes(cur)) { $("#model").value = modelPool[0]; cfg.model = modelPool[0]; store.set(cfg); }
   $("#chat-model").textContent = $("#model").value;
   setKeyHint("可用模型 " + ids.length + " 个，当前用 " + $("#model").value + "。", "ok");
-  return ids;
+  return modelPool;
 }
 
 /* 把各家五花八门的报错翻成一句人话 */
@@ -510,6 +515,10 @@ function explainError(status, raw){
   }
   if (status === 402 || t.includes("insufficient") || t.includes("balance")) {
     return "账户余额不足（这家不是免费档）。换 Gemini 免费额度，或去充值。" + body;
+  }
+  if (status === 400 && /terms|not support|unsupported|deprecat|does not exist/i.test(t)) {
+    return "这个模型不能直接对话（要么是语音 / 图像模型，要么要先在控制台接受条款）。\n" +
+      "页面已经自动换了下一个模型重试；如果还失败，点「从供应商拉取可用模型」再发一次。" + body;
   }
   if (status === 404) {
     return "模型名不存在。点「从供应商拉取可用模型」自动换成真的能用的模型名。" + body;
@@ -531,7 +540,7 @@ async function send(){
   $("#send").disabled = true;
 
   try {
-   for (let attempt = 0; attempt < 2; attempt++) {
+   for (let attempt = 0; attempt < 3; attempt++) {
     const base = (cfg.base || currentProvider().base).replace(/\/$/, "");
     const body = JSON.stringify({
       model: cfg.model || currentProvider().models[0],
@@ -547,9 +556,19 @@ async function send(){
 
     if (!res.ok) {
       const raw = await res.text();
-      if (res.status === 404 && attempt === 0 && /model/i.test(raw)) {
-        const ids = await refreshModels(true);
-        if (ids.length) { bot.textContent = "…"; continue; }
+      const modelish = /model|terms|not support|unsupported|deprecat|does not exist/i.test(raw);
+      if (modelish && attempt < 2) {
+        if (!modelPool.length) await refreshModels(true);
+        const idx = modelPool.indexOf(cfg.model);
+        const next = modelPool[(idx + 1) % modelPool.length];
+        if (next && next !== cfg.model) {
+          cfg.model = next;
+          $("#model").value = next;
+          $("#chat-model").textContent = next;
+          store.set(cfg);
+          bot.textContent = "…";
+          continue;
+        }
       }
       bot.className = "msg err";
       bot.textContent = explainError(res.status, raw);
@@ -623,6 +642,7 @@ $("#sort").addEventListener("change", e => { sort = e.target.value; renderCatalo
 $("#provider").addEventListener("change", () => {
   cfg.provider = $("#provider").value;
   cfg.base = ""; cfg.model = "";
+  modelPool = [];
   syncProviderUI();
 });
 $("#baseurl").addEventListener("input", () => { cfg.base = $("#baseurl").value.trim(); });
