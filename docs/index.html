@@ -110,6 +110,8 @@ input::placeholder,textarea::placeholder{color:var(--muted2)}
 .composer{display:flex;gap:8px;padding-top:12px;border-top:1px solid var(--line2)}
 .composer textarea{flex:1;resize:none;height:52px;line-height:1.5}
 .composer button{width:auto;padding:0 18px;margin:0}
+.composer .minibtn{flex:0 0 auto;padding:0 12px;height:52px;margin:0}
+.msg.user .shot{max-width:220px;border-radius:8px;margin-top:7px;display:block;border:1px solid rgba(125,249,192,.25)}
 .empty{color:var(--muted2);font-size:12px;text-align:center;padding:60px 20px;line-height:1.9}
 
 /* risk table */
@@ -206,8 +208,11 @@ footer{max-width:1360px;margin:0 auto;padding:0 26px 30px;font-size:11px;color:v
         <div class="msgs" id="msgs">
           <div class="empty">先在上面填好 Key，然后直接提问。<br />没有 Key？去目录里找「官方免费额度」那类，Gemini / Groq / OpenRouter 都提供免费配额。</div>
         </div>
+        <div class="hintline" id="imghint"></div>
         <div class="composer">
-          <textarea id="input" placeholder="问点什么…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <label class="minibtn" for="imgfile" title="添加图片">图片</label>
+          <input id="imgfile" type="file" accept="image/*" hidden />
+          <textarea id="input" placeholder="问点什么…（Enter 发送，Shift+Enter 换行；可直接粘贴截图）"></textarea>
           <button class="btn" id="send">发送</button>
         </div>
       </div>
@@ -337,6 +342,9 @@ let cfg = Object.assign({ provider:"gemini", base:"", model:"", key:"" }, store.
 let filter = "all", q = "", sort = "stars";
 let keyPageOpened = false;
 let modelPool = [];
+let history = [];
+let pendingImg = null;
+const SYSTEM_PROMPT = "你是一个中文网页里的 AI 助手。无论用户用什么语言提问，一律用简体中文回答；回答直接、简洁，不要寒暄。";
 
 /* ---------------- 工具 ---------------- */
 const $ = s => document.querySelector(s);
@@ -453,6 +461,48 @@ function saveCfg(){
   syncProviderUI();
 }
 
+function setImgHint(text, cls){
+  const el = $("#imghint");
+  el.className = "hintline" + (cls ? " " + cls : "");
+  el.textContent = text || "";
+}
+
+/* 把图片压到 1024px 以内的 JPEG data URL，避免请求体过大 */
+function shrinkImage(file){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onerror = () => rej(new Error("read error"));
+    fr.onload = () => {
+      const im = new Image();
+      im.onerror = () => rej(new Error("decode error"));
+      im.onload = () => {
+        const max = 1024;
+        let w = im.width, h = im.height;
+        if (Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(im, 0, 0, w, h);
+        res(c.toDataURL("image/jpeg", 0.85));
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
+function addUserMsg(text, img){
+  const msgs = $("#msgs");
+  const empty = msgs.querySelector(".empty");
+  if (empty) empty.remove();
+  const div = document.createElement("div");
+  div.className = "msg user";
+  if (text) { const p = document.createElement("div"); p.textContent = text; div.appendChild(p); }
+  if (img) { const im = document.createElement("img"); im.className = "shot"; im.src = img; div.appendChild(im); }
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
 function addMsg(role, text){
   const msgs = $("#msgs");
   const empty = msgs.querySelector(".empty");
@@ -529,13 +579,22 @@ function explainError(status, raw){
 async function send(){
   const input = $("#input");
   const text = input.value.trim();
-  if (!text) return;
+  const img = pendingImg;
+  if (!text && !img) return;
   if (!cfg.key && cfg.provider !== "ollama") {
     addMsg("err", "还没有 API Key。到左侧填好并点「保存配置」。");
     return;
   }
   input.value = "";
-  addMsg("user", text);
+  addUserMsg(text, img);
+  const content = img
+    ? [{ type: "text", text: text || "请看这张图片，用中文说明内容和问题。" }, { type: "image_url", image_url: { url: img } }]
+    : text;
+  history.push({ role: "user", content });
+  pendingImg = null;
+  setImgHint("");
+  $("#imgfile").value = "";
+  const messages = [{ role: "system", content: SYSTEM_PROMPT }].concat(history.slice(-10));
   const bot = addMsg("bot", "…");
   $("#send").disabled = true;
 
@@ -544,7 +603,7 @@ async function send(){
     const base = (cfg.base || currentProvider().base).replace(/\/$/, "");
     const body = JSON.stringify({
       model: cfg.model || currentProvider().models[0],
-      messages: [{ role: "user", content: text }],
+      messages,
       stream: true
     });
 
@@ -572,6 +631,7 @@ async function send(){
       }
       bot.className = "msg err";
       bot.textContent = explainError(res.status, raw);
+      history.pop();
       return;
     }
 
@@ -600,9 +660,11 @@ async function send(){
       }
     }
     if (!out) bot.textContent = "（供应商返回了空响应，检查模型名或额度）";
+    else { history.push({ role: "assistant", content: out }); if (history.length > 12) history = history.slice(-12); }
     return;
    }
   } catch (e) {
+    history.pop();
     bot.className = "msg err";
     bot.textContent =
       "请求失败：" + e.message + "\n\n" +
@@ -671,11 +733,38 @@ document.addEventListener("paste", e => {
   $("#apikey").value = v; cfg.key = v; store.set(cfg);
   setKeyHint("已从粘贴内容填入 " + mask(v) + " 并保存。", "ok");
 });
+$("#imgfile").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try {
+    pendingImg = await shrinkImage(f);
+    setImgHint("已附图片（约 " + Math.round(pendingImg.length / 1400) + " KB）。要真的看图，请用 Gemini 这类视觉模型。", "ok");
+  } catch (err) {
+    setImgHint("这张图读不出来，换一张试试。", "warn");
+  }
+  e.target.value = "";
+});
+$("#input").addEventListener("paste", async e => {
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  for (const it of items) {
+    if (it.type && it.type.indexOf("image/") === 0) {
+      e.preventDefault();
+      try {
+        pendingImg = await shrinkImage(it.getAsFile());
+        setImgHint("已粘入图片，发送时和文字一起提交。", "ok");
+      } catch (err) { setImgHint("这张图读不出来。", "warn"); }
+      break;
+    }
+  }
+});
 $("#clear").addEventListener("click", () => {
   cfg.key = "";
+  history = [];
+  pendingImg = null;
+  setImgHint("");
   store.set(cfg);
   $("#apikey").value = "";
-  addMsg("err", "已清空本地保存的 Key。");
+  addMsg("err", "已清空本地保存的 Key 和对话上下文。");
 });
 $("#send").addEventListener("click", send);
 $("#input").addEventListener("keydown", e => {
