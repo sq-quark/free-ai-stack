@@ -79,6 +79,14 @@ input::placeholder,textarea::placeholder{color:var(--muted2)}
 .tag.gateway{color:var(--red);border-color:rgba(255,107,107,.26)}
 .tag.safe{color:var(--violet);border-color:rgba(181,166,255,.24)}
 
+.keyrow{display:flex;gap:6px;margin-top:7px}
+.minibtn{flex:1;background:var(--panel3);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:6px 0;font-size:11.5px;font-family:inherit;cursor:pointer;transition:.15s}
+.minibtn:hover{border-color:var(--mint-dim);color:var(--mint)}
+.minibtn:disabled{opacity:.35;cursor:not-allowed}
+.minibtn:hover:disabled{border-color:var(--line);color:var(--text)}
+.hintline.warn{color:var(--amber)}
+.hintline.ok{color:var(--mint)}
+
 /* play */
 .play{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
@@ -175,6 +183,11 @@ footer{max-width:1360px;margin:0 auto;padding:0 26px 30px;font-size:11px;color:v
 
         <div class="lab">API Key</div>
         <input id="apikey" type="password" placeholder="只保存在本地浏览器" spellcheck="false" />
+        <div class="keyrow">
+          <button class="minibtn" id="getkey">获取我的 Key ↗</button>
+          <button class="minibtn" id="pastekey">从剪贴板填入</button>
+        </div>
+        <div class="hintline" id="key-hint"></div>
 
         <button class="btn" id="save">保存配置</button>
         <button class="btn ghost" id="clear">清空 Key</button>
@@ -290,13 +303,27 @@ const KIND = {
 };
 
 const PROVIDERS = [
-  {id:"gemini", name:"Google Gemini（免费额度）", base:"https://generativelanguage.googleapis.com/v1beta/openai/", models:["gemini-2.5-flash","gemini-2.5-pro"], hint:"AI Studio 可申请免费 key，浏览器直连一般可用。", cors:"ok"},
+  {id:"gemini", name:"Google Gemini（免费额度）", base:"https://generativelanguage.googleapis.com/v1beta/openai/", models:["gemini-3.8-flash","gemini-3.6-flash","gemini-3.1-flash-lite"], hint:"免费层只有 Flash / Flash-Lite / Gemma，Pro 系列已不在免费档。", cors:"ok"},
   {id:"groq", name:"Groq（免费额度，速度极快）", base:"https://api.groq.com/openai/v1", models:["llama-3.3-70b-versatile","llama-3.1-8b-instant"], hint:"免费额度足够个人用，浏览器直连可能被 CORS 拦截。", cors:"maybe"},
-  {id:"openrouter", name:"OpenRouter（含 :free 模型）", base:"https://openrouter.ai/api/v1", models:["meta-llama/llama-3.3-70b-instruct:free","google/gemma-3-27b-it:free"], hint:"模型名带 :free 后缀才是免费档。", cors:"maybe"},
+  {id:"openrouter", name:"OpenRouter（含 :free 模型）", base:"https://openrouter.ai/api/v1", models:["openrouter/free","meta-llama/llama-3.3-70b-instruct:free"], hint:"免费模型名带 :free 后缀；openrouter/free 会自动挑一个免费模型。", cors:"maybe"},
   {id:"deepseek", name:"DeepSeek（官方 API）", base:"https://api.deepseek.com/v1", models:["deepseek-chat","deepseek-reasoner"], hint:"需充值；仅作对比基线。", cors:"maybe"},
   {id:"ollama", name:"本地 Ollama", base:"http://localhost:11434/v1", models:["llama3.2","qwen2.5:7b"], hint:"需以 OLLAMA_ORIGINS=* 启动，否则浏览器请求会被拒。", cors:"local"},
   {id:"custom", name:"自定义（OpenAI 兼容）", base:"https://", models:[], hint:"任何 OpenAI 兼容端点都行，包括你自建的网关。", cors:"maybe"}
 ];
+
+/* 每家去哪申请 Key：url 是官方页面，prefix 是 Key 的常见前缀（只做提示，不做拦截） */
+const KEYPAGES = {
+  gemini: {url:"https://aistudio.google.com/apikey", where:"Google AI Studio", prefix:"AIza",
+    steps:"登录 Google 账号 → Create API key → 点复制。"},
+  groq: {url:"https://console.groq.com/keys", where:"Groq Console", prefix:"gsk_",
+    steps:"登录 → API Keys → Create API Key → 点复制。"},
+  openrouter: {url:"https://openrouter.ai/keys", where:"OpenRouter", prefix:"sk-or-",
+    steps:"登录 → Create Key → 点复制。免费模型名要带 :free。"},
+  deepseek: {url:"https://platform.deepseek.com/api_keys", where:"DeepSeek 控制台", prefix:"sk-",
+    steps:"需要先充值，不是免费档，只作对比用。"},
+  ollama: null,
+  custom: null
+};
 
 /* ---------------- 状态 ---------------- */
 const store = {
@@ -305,6 +332,7 @@ const store = {
 };
 let cfg = Object.assign({ provider:"gemini", base:"", model:"", key:"" }, store.get());
 let filter = "all", q = "", sort = "stars";
+let keyPageOpened = false;
 
 /* ---------------- 工具 ---------------- */
 const $ = s => document.querySelector(s);
@@ -348,6 +376,66 @@ function syncProviderUI(){
   $("#provider-hint").textContent = p.hint;
   $("#chat-model").textContent = $("#model").value || "—";
   $("#chat-provider").textContent = p.name;
+
+  const kp = KEYPAGES[p.id];
+  $("#getkey").disabled = !kp;
+  $("#pastekey").disabled = p.id === "ollama";
+  if (!kp) {
+    setKeyHint(p.id === "ollama" ? "本地 Ollama 不需要 Key，留空即可。" : "自定义端点：Key 取决于你自己的服务。", "");
+  } else if (cfg.key) {
+    setKeyHint("已保存：" + mask(cfg.key), "ok");
+  } else {
+    setKeyHint("点「获取我的 Key」去 " + kp.where + " 申请，复制后回来点「从剪贴板填入」。", "");
+  }
+}
+
+const mask = k => k.length <= 8 ? "••••" : k.slice(0,4) + "••••" + k.slice(-4);
+
+function setKeyHint(text, cls){
+  const el = $("#key-hint");
+  el.className = "hintline" + (cls ? " " + cls : "");
+  el.textContent = text || "";
+}
+
+/* 打开官方申请页 */
+function openKeyPage(){
+  const p = currentProvider(), kp = KEYPAGES[p.id];
+  if (!kp) return;
+  const w = window.open(kp.url, "_blank", "noopener");
+  setKeyHint("已打开 " + kp.where + "：" + kp.steps + "复制完回到本页，点「从剪贴板填入」。", "");
+  keyPageOpened = true;
+  if (!w) setKeyHint("弹窗被拦了，手动开这个链接：" + kp.url, "warn");
+}
+
+/* 从剪贴板抓 Key 并填入 */
+async function fillKeyFromClipboard(){
+  const p = currentProvider(), kp = KEYPAGES[p.id];
+  if (p.id === "ollama") { setKeyHint("本地 Ollama 不需要 Key，留空直接提问即可。", "warn"); return; }
+  let raw = "";
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error("no clipboard api");
+    raw = await navigator.clipboard.readText();
+  } catch (e) {
+    $("#apikey").focus();
+    setKeyHint("浏览器不允许读剪贴板（需 HTTPS 且授权）。请点输入框按 Ctrl+V 粘贴。", "warn");
+    return;
+  }
+  const key = (raw || "").trim().replace(/^["'`]+|["'`]+$/g, "");
+  if (!key) { setKeyHint("剪贴板是空的，先去申请页点一下复制。", "warn"); return; }
+  if (/\s/.test(key) || key.length < 12) {
+    setKeyHint("剪贴板里不像一个 Key（内容：" + key.slice(0,18).replace(/\s/g," ") + "…），确认复制对了。", "warn");
+    return;
+  }
+  $("#apikey").value = key;
+  cfg.key = key;
+  store.set(cfg);
+  const wrongPrefix = kp && kp.prefix && !key.startsWith(kp.prefix);
+  setKeyHint(
+    "已填入 " + mask(key) + " 并保存。" +
+    (wrongPrefix ? " 但它不是以 " + kp.prefix + " 开头，确认供应商有没有选错。" : " 可以直接提问了。"),
+    wrongPrefix ? "warn" : "ok"
+  );
+  $("#input").focus();
 }
 
 function saveCfg(){
@@ -480,6 +568,25 @@ $("#model").addEventListener("input", () => {
   $("#chat-model").textContent = cfg.model || "—";
 });
 $("#save").addEventListener("click", saveCfg);
+$("#getkey").addEventListener("click", openKeyPage);
+$("#pastekey").addEventListener("click", fillKeyFromClipboard);
+$("#apikey").addEventListener("input", () => { cfg.key = $("#apikey").value.trim(); });
+$("#apikey").addEventListener("blur", () => {
+  const k = $("#apikey").value.trim();
+  if (k && k !== (store.get().key || "")) { cfg.key = k; store.set(cfg); }
+});
+document.addEventListener("paste", e => {
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) return;
+  const t = (e.clipboardData || window.clipboardData);
+  if (!t) return;
+  const v = (t.getData("text") || "").trim();
+  if (!v || v.length < 12 || /\s/.test(v)) return;
+  const kp = KEYPAGES[currentProvider().id];
+  if (!kp || !kp.prefix || !v.startsWith(kp.prefix)) return;
+  $("#apikey").value = v; cfg.key = v; store.set(cfg);
+  setKeyHint("已从粘贴内容填入 " + mask(v) + " 并保存。", "ok");
+});
 $("#clear").addEventListener("click", () => {
   cfg.key = "";
   store.set(cfg);
@@ -495,6 +602,14 @@ $("#input").addEventListener("keydown", e => {
 $("#provider").innerHTML = PROVIDERS.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
 syncProviderUI();
 renderCatalog();
+window.addEventListener("focus", () => {
+  if (!keyPageOpened) return;
+  if (cfg.key) return;
+  const kp = KEYPAGES[currentProvider().id];
+  if (!kp) return;
+  keyPageOpened = false;
+  setKeyHint("回来了？如果已经在 " + kp.where + " 点了复制，直接点「从剪贴板填入」。" , "");
+});
 window.addEventListener("hashchange", route);
 route();
 </script>
