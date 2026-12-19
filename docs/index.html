@@ -401,10 +401,14 @@ function setKeyHint(text, cls){
 function openKeyPage(){
   const p = currentProvider(), kp = KEYPAGES[p.id];
   if (!kp) return;
-  const w = window.open(kp.url, "_blank", "noopener");
-  setKeyHint("已打开 " + kp.where + "：" + kp.steps + "复制完回到本页，点「从剪贴板填入」。", "");
+  const w = window.open(kp.url, "_blank");
   keyPageOpened = true;
-  if (!w) setKeyHint("弹窗被拦了，手动开这个链接：" + kp.url, "warn");
+  if (w) {
+    try { w.opener = null; } catch (e) {}
+    setKeyHint("已打开 " + kp.where + "：" + kp.steps + "复制完回到本页，点「从剪贴板填入」。", "");
+  } else {
+    setKeyHint("弹窗被拦了，手动开这个链接：" + kp.url, "warn");
+  }
 }
 
 /* 从剪贴板抓 Key 并填入 */
