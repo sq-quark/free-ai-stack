@@ -461,6 +461,30 @@ function addMsg(role, text){
   return div;
 }
 
+/* 把各家五花八门的报错翻成一句人话 */
+function explainError(status, raw){
+  const t = (raw || "").toLowerCase();
+  const body = "\n\n原始回应（" + status + "）：\n" + raw.slice(0, 400);
+  if (status === 401 || status === 403 || t.includes("authentication fails") || t.includes("api key not valid") || t.includes("invalid_api_key")) {
+    return "Key 无效或已被撤销。\n" +
+      "注意：控制台列表里显示的是打码版本（sk-***1613），复制它没用——必须点「创建」时那一次弹窗里的完整串。" + body;
+  }
+  if (status === 503 || t.includes("high demand") || t.includes("unavailable") || t.includes("overloaded")) {
+    return "模型正在排队（服务端 503，不是你或 Key 的问题）。\n" +
+      "把上面模型换成 gemini-3.1-flash-lite（最闲）或 gemini-3.6-flash 再发一次，通常立刻就有回复。" + body;
+  }
+  if (status === 429) {
+    return "触发限流或免费额度用完了。等 1 分钟再发，或换一个 Key / 换供应商。" + body;
+  }
+  if (status === 402 || t.includes("insufficient") || t.includes("balance")) {
+    return "账户余额不足（这家不是免费档）。换 Gemini 免费额度，或去充值。" + body;
+  }
+  if (status === 404) {
+    return "模型名不存在。在模型框里换成下拉里列出的名字。" + body;
+  }
+  return "请求失败（HTTP " + status + "）。" + body;
+}
+
 async function send(){
   const input = $("#input");
   const text = input.value.trim();
@@ -491,7 +515,7 @@ async function send(){
     if (!res.ok) {
       const raw = await res.text();
       bot.className = "msg err";
-      bot.textContent = "HTTP " + res.status + "\n" + raw.slice(0, 600);
+      bot.textContent = explainError(res.status, raw);
       return;
     }
 
@@ -602,14 +626,34 @@ $("#input").addEventListener("keydown", e => {
 $("#provider").innerHTML = PROVIDERS.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
 syncProviderUI();
 renderCatalog();
-window.addEventListener("focus", () => {
-  if (!keyPageOpened) return;
+
+/* 从申请页回来：自动把剪贴板里的 Key 填进去并保存 */
+async function autoFillOnReturn(){
   if (cfg.key) return;
-  const kp = KEYPAGES[currentProvider().id];
-  if (!kp) return;
-  keyPageOpened = false;
-  setKeyHint("回来了？如果已经在 " + kp.where + " 点了复制，直接点「从剪贴板填入」。" , "");
-});
+  const p = currentProvider(), kp = KEYPAGES[p.id];
+  if (!kp || !kp.prefix) return;
+  let raw = "";
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) return;
+    raw = await navigator.clipboard.readText();
+  } catch (e) {
+    setKeyHint("回来了？剪贴板没权限自动读，点「从剪贴板填入」或按 Ctrl+V 就行。", "");
+    return;
+  }
+  const key = (raw || "").trim().replace(/^["'`]+|["'`]+$/g, "");
+  if (!key || /\s/.test(key) || key.length < 12 || !key.startsWith(kp.prefix)) {
+    setKeyHint("回来了？如果已经在 " + kp.where + " 点了复制，点「从剪贴板填入」。", "");
+    return;
+  }
+  $("#apikey").value = key;
+  cfg.key = key;
+  store.set(cfg);
+  syncProviderUI();
+  setKeyHint("已自动填入并保存 " + mask(key) + "，直接在下面提问就行。", "ok");
+  $("#input").focus();
+}
+window.addEventListener("focus", () => { if (keyPageOpened) { keyPageOpened = false; autoFillOnReturn(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && keyPageOpened) { keyPageOpened = false; autoFillOnReturn(); } });
 window.addEventListener("hashchange", route);
 route();
 </script>
