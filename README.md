@@ -82,5 +82,5 @@ free-ai-stack/
 - 目录里的项目均为第三方开源项目，本项目只做索引，不为其安全性背书。
 
 ## License
-
+sq-quark.com
 MIT
